@@ -1,0 +1,18 @@
+# Build outputs
+target/
+test_snapshots/
+web/dist/
+web/node_modules/
+web/pnpm-lock.yaml
+node_modules/
+
+# Local ephemeral Testnet keys (NEVER commit secret keys!)
+.local-keys/
+*.secret
+*.key
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+*.log

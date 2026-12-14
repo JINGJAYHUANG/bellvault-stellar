@@ -1,0 +1,173 @@
+{
+  "project": "BellVault",
+  "network": "Stellar Testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "protocolVersion": 30,
+  "protocolCodename": "Bell",
+  "deployedAt": "2026-12-14T19:33:04.672Z",
+  "contractId": "CD3S6EBLYFZUDPSRZIIYQZ4VRNFDEEGYFMP5256GCDMWNESQ6TMAKUOV",
+  "contractExplorerUrl": "https://stellar.expert/explorer/testnet/contract/CD3S6EBLYFZUDPSRZIIYQZ4VRNFDEEGYFMP5256GCDMWNESQ6TMAKUOV",
+  "wasmSha256": "bbdd6f9a3b58c4077dd159a59c6471a5e90116d1ba9d3fdc72232a5f49dcf8f1",
+  "wasmBytes": 26414,
+  "tokenContractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "tokenSymbol": "XLM",
+  "accounts": {
+    "owner": "GB7MBGAXNCHIPKNEJACIUSZERZWOI7DIUOEFADKTDL4MGN5WWMCTYXMB",
+    "agent": "GCWAKAP3GGLM46DOY4JAM4AZPSF6ECXFECEHI5EVUJ2YBFJFCKTPYYUO",
+    "provider": "GA2VXBH2X5M5JFZSIJIDBEXGR5Z55Z3I2XLHU33WQK4C3M2L2SAVUAR3",
+    "vaultMuxedRoute7001": "WD3S6EBLYFZUDPSRZIIYQZ4VRNFDEEGYFMP5256GCDMWNESQ6TMAKAAAAAAAAAA3LFL22",
+    "providerMuxedJob1": "MA2VXBH2X5M5JFZSIJIDBEXGR5Z55Z3I2XLHU33WQK4C3M2L2SAVUAAAAAAAAAAAAF3CE"
+  },
+  "guardianMlDsa44": {
+    "algorithm": "NIST FIPS 204 ML-DSA-44 (Protocol 30 CAP-87)",
+    "context": "bellvault.cap87.guardian.v1",
+    "publicKeyBytes": 1312,
+    "signatureBytes": 2420,
+    "publicKeySha256Hex": "c4cd36929af9115327310812200bbad34708ef8584c385b537813c0aa89de140"
+  },
+  "policy": {
+    "maxPerJobStroops": "500000000",
+    "windowCapStroops": "800000000",
+    "windowLedgers": 60
+  },
+  "transactions": [
+    {
+      "label": "1. Initialize BellVault + Bounded Policy + CAP-87 ML-DSA-44 Guardian Hash",
+      "method": "initialize",
+      "hash": "b8a5bfd14e7ce9c9fbf8b2e8e5dace448c860fb5d5e55e1f60dcfc155b7a8a8a",
+      "ledger": 6250618,
+      "closeTimeMs": 1797276743211,
+      "closeTimeIsoMs": "2026-12-14T19:32:23.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/b8a5bfd14e7ce9c9fbf8b2e8e5dace448c860fb5d5e55e1f60dcfc155b7a8a8a",
+      "returnValue": null
+    },
+    {
+      "label": "2. CAP-84 Muxed Contract Deposit (200 XLM -> W... Route #7001)",
+      "method": "deposit",
+      "hash": "5518fc550b3d7cd85ff6d19129c22a3ef1be52d7af00daa10867117abc1f46ca",
+      "ledger": 6250619,
+      "closeTimeMs": 1797276748211,
+      "closeTimeIsoMs": "2026-12-14T19:32:28.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5518fc550b3d7cd85ff6d19129c22a3ef1be52d7af00daa10867117abc1f46ca",
+      "returnValue": "2000000000"
+    },
+    {
+      "label": "3. Agent Opens Bounded Job Escrow #1 (40 XLM, SLA target 1..5 ledgers)",
+      "method": "open_job_escrow",
+      "hash": "a6db41731f1bf7b121a3a97afb19058a02aaef0fd0bb79708274d895f1d7a7e1",
+      "ledger": 6250620,
+      "closeTimeMs": 1797276753211,
+      "closeTimeIsoMs": "2026-12-14T19:32:33.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a6db41731f1bf7b121a3a97afb19058a02aaef0fd0bb79708274d895f1d7a7e1",
+      "returnValue": "1"
+    },
+    {
+      "label": "4. CAP-88 Dual-Clock Pro-Rata SLA Settlement + CAP-84 M... Payout (Job #1)",
+      "method": "settle_job",
+      "hash": "4e5634bf4e35626be1cea478d442b2d7bbb9fbbf246c243588596e0e123cf8b3",
+      "ledger": 6250623,
+      "closeTimeMs": 1797276768211,
+      "closeTimeIsoMs": "2026-12-14T19:32:48.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4e5634bf4e35626be1cea478d442b2d7bbb9fbbf246c243588596e0e123cf8b3",
+      "returnValue": {
+        "elapsed_ledgers": 3,
+        "job_id": "1",
+        "payout_bps": 6000,
+        "provider_payout": "240000000",
+        "vault_rebate": "160000000"
+      }
+    },
+    {
+      "label": "5. Agent Opens Active Job Escrow #2 (35 XLM, Live Escrowed Balance)",
+      "method": "open_job_escrow",
+      "hash": "0823f5578338d5de3987f6e4172e1cf09506b61c2ac45cc6ebdb3adc8532eb0e",
+      "ledger": 6250624,
+      "closeTimeMs": 1797276773211,
+      "closeTimeIsoMs": "2026-12-14T19:32:53.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0823f5578338d5de3987f6e4172e1cf09506b61c2ac45cc6ebdb3adc8532eb0e",
+      "returnValue": "2"
+    },
+    {
+      "label": "6. CAP-87 Post-Quantum ML-DSA-44 Guardian Emergency Freeze (nonce=0)",
+      "method": "guardian_freeze",
+      "hash": "9dfee9d698c064ca915c8c978e3638bcc85ebffdc4ef112fdd200ceb20cc877f",
+      "ledger": 6250625,
+      "closeTimeMs": 1797276778211,
+      "closeTimeIsoMs": "2026-12-14T19:32:58.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9dfee9d698c064ca915c8c978e3638bcc85ebffdc4ef112fdd200ceb20cc877f",
+      "returnValue": "1"
+    },
+    {
+      "label": "7. CAP-87 Post-Quantum ML-DSA-44 Guardian Unfreeze (nonce=1)",
+      "method": "guardian_unfreeze",
+      "hash": "1cce522426d716bd0899d2b6c268b7118e5d5803755e4f9901bf2a58ba3f0b83",
+      "ledger": 6250626,
+      "closeTimeMs": 1797276783211,
+      "closeTimeIsoMs": "2026-12-14T19:33:03.211Z",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1cce522426d716bd0899d2b6c268b7118e5d5803755e4f9901bf2a58ba3f0b83",
+      "returnValue": "2"
+    }
+  ],
+  "liveSimulationProofs": {
+    "exceedsPerJobCapError": "HostError: Error(Contract, #9)",
+    "exceedsWindowCapError": "HostError: Error(Contract, #10)",
+    "classicalOwnerUnpauseBlockedError": "HostError: Error(Contract, #7)"
+  },
+  "snapshotMetrics": {
+    "escrowed_balance": "350000000",
+    "free_balance": "1410000000",
+    "guardian_locked": false,
+    "guardian_nonce": "2",
+    "jobs_opened": "2",
+    "jobs_reclaimed": "0",
+    "jobs_settled": "1",
+    "paused": false,
+    "total_deposited": "2000000000",
+    "total_paid": "240000000",
+    "total_rebated": "160000000",
+    "window_spent": "750000000",
+    "window_start_ledger": 6250618
+  },
+  "snapshotJobs": [
+    {
+      "amount": "350000000",
+      "elapsed_ledgers": 0,
+      "elapsed_secs": "0",
+      "expiry_ledger": 6250744,
+      "job_id": "2",
+      "max_ledgers": 15,
+      "memo_hash": "5a4c41e4a8ddbdcfc95bb2184d5002ce897830021a189c0b539d664a83b9563c",
+      "min_payout_bps": 2500,
+      "opened_ledger": 6250624,
+      "opened_ts": "1797276773",
+      "payout_bps": 0,
+      "provider": "GA2VXBH2X5M5JFZSIJIDBEXGR5Z55Z3I2XLHU33WQK4C3M2L2SAVUAR3",
+      "provider_payout": "0",
+      "settled_ledger": 0,
+      "settled_ts": "0",
+      "status": 0,
+      "target_ledgers": 3,
+      "vault_rebate": "0"
+    },
+    {
+      "amount": "400000000",
+      "elapsed_ledgers": 3,
+      "elapsed_secs": "15",
+      "expiry_ledger": 6250660,
+      "job_id": "1",
+      "max_ledgers": 5,
+      "memo_hash": "095c1120aee6c1d61b21f2eff656af9b1a90678e7621a6e333c5d9cb4314bc2f",
+      "min_payout_bps": 2000,
+      "opened_ledger": 6250620,
+      "opened_ts": "1797276753",
+      "payout_bps": 6000,
+      "provider": "GA2VXBH2X5M5JFZSIJIDBEXGR5Z55Z3I2XLHU33WQK4C3M2L2SAVUAR3",
+      "provider_payout": "240000000",
+      "settled_ledger": 6250623,
+      "settled_ts": "1797276768",
+      "status": 1,
+      "target_ledgers": 1,
+      "vault_rebate": "160000000"
+    }
+  ]
+}

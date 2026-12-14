@@ -1,0 +1,19 @@
+{
+  "name": "bellvault-stellar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BellVault: Deterministic Bounded AI-Agent Treasury & Sub-Second SLA Settlement Vault on Stellar Protocol 30 (Bell)",
+  "scripts": {
+    "contract:test": "cargo test",
+    "contract:build": "stellar contract build",
+    "testnet:deploy": "node scripts/deploy_testnet.mjs",
+    "web:dev": "pnpm --dir web dev",
+    "web:build": "pnpm --dir web build",
+    "demo:verify": "node scripts/verify_submission.mjs"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.0",
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
