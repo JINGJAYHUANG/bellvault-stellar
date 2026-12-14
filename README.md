@@ -54,7 +54,7 @@ All addresses, contract state, and transactions below are live on **Stellar Test
 | 4 | CAP-88 Dual-Clock Pro-Rata SLA Settlement + CAP-84 `M...` Payout (`3L` elapsed -> `60%` = `24 XLM` paid, `16 XLM` rebated!) | `settle_job` | `#6250623` | `2026-12-14T19:32:48.211Z` | [`4e5634bf…`](https://stellar.expert/explorer/testnet/tx/4e5634bf4e35626be1cea478d442b2d7bbb9fbbf246c243588596e0e123cf8b3) |
 | 5 | Agent opens active Job Escrow `#2` (`35 XLM`, live escrowed balance) | `open_job_escrow` | `#6250624` | `2026-12-14T19:32:53.211Z` | [`0823f557…`](https://stellar.expert/explorer/testnet/tx/0823f5578338d5de3987f6e4172e1cf09506b61c2ac45cc6ebdb3adc8532eb0e) |
 | 6 | CAP-87 Native Post-Quantum `ML-DSA-44` Guardian Emergency Freeze (`nonce=0`, `2,420B` sig) | `guardian_freeze` | `#6250625` | `2026-12-14T19:32:58.211Z` | [`9dfee9d6…`](https://stellar.expert/explorer/testnet/tx/9dfee9d698c064ca915c8c978e3638bcc85ebffdc4ef112fdd200ceb20cc877f) |
-| 7 | CAP-87 Native Post-Quantum `ML-DSA-44` Guardian Unfreeze (`nonce=1`, `2,420B` sig) | `guardian_unfreeze` | `#6250626` | `2026-12-14T19:33:03.211Z` | [`1cce5224…`](https://stellar.expert/explorer/testnet/tx/1cce522426d716bd0899d2b6c268b7770b5803755e4f9901bf2a58ba3f0b83) |
+| 7 | CAP-87 Native Post-Quantum `ML-DSA-44` Guardian Unfreeze (`nonce=1`, `2,420B` sig) | `guardian_unfreeze` | `#6250626` | `2026-12-14T19:33:03.211Z` | [`1cce5224…`](https://stellar.expert/explorer/testnet/tx/1cce522426d716bd0899d2b6c268b7118e5d5803755e4f9901bf2a58ba3f0b83) |
 
 **Live RPC Guardrail Rejection Proofs (recorded in `receipts/testnet_deployment.json`):**
 - Agent requesting `55 XLM > 50 XLM` per-job cap -> **`HostError: Error(Contract, #9)` (`ExceedsPerJobCap`)**

@@ -6,6 +6,7 @@ import {
   encodeMuxedContractRoute,
   fetchLiveVaultState,
   LiveVaultState,
+  normalizeStatus,
   PqLabResult,
   runBrowserMlDsa44Lab,
 } from './lib/stellar';
@@ -24,7 +25,7 @@ function fallbackState(): LiveVaultState {
     maxLedgers: Number(j.max_ledgers ?? 1),
     minPayoutBps: Number(j.min_payout_bps ?? 0),
     expiryLedger: Number(j.expiry_ledger ?? 0),
-    status: Array.isArray(j.status) ? String(j.status[0]) : String(j.status ?? 'Open'),
+    status: normalizeStatus(j.status),
     settledLedger: Number(j.settled_ledger ?? 0),
     elapsedLedgers: Number(j.elapsed_ledgers ?? 0),
     elapsedSecs: Number(j.elapsed_secs ?? 0),
@@ -214,10 +215,10 @@ export function App() {
   }, [simXlm, simTarget, simMax, simFloorBps, simElapsed]);
 
   const derivedWAddress = useMemo(() => {
-    const clean = routeInput.replace(/\D/g, '');
-    if (!clean) return null;
+    const trimmed = routeInput.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
     try {
-      return encodeMuxedContractRoute(receipt.contractId, BigInt(clean));
+      return encodeMuxedContractRoute(receipt.contractId, BigInt(trimmed));
     } catch {
       return null;
     }
@@ -225,9 +226,12 @@ export function App() {
 
   const accounted = live.metrics.freeBalance + live.metrics.escrowedBalance;
   const solvent = live.sacBalance >= accounted;
+  const windowRolled =
+    live.latestLedger >= live.metrics.windowStartLedger + live.config.windowLedgers;
+  const activeWindowSpent = windowRolled ? 0n : live.metrics.windowSpent;
   const windowPct =
     live.config.windowCap > 0n
-      ? Math.min(100, Number((live.metrics.windowSpent * 100n) / live.config.windowCap))
+      ? Math.min(100, Number((activeWindowSpent * 100n) / live.config.windowCap))
       : 0;
 
   const handleRunPqLab = async () => {
@@ -437,7 +441,7 @@ export function App() {
             <div className="kv-row">
               <span className="kv-key">Rolling Ledger Window Cap</span>
               <span className="kv-val">
-                {formatXlm(live.metrics.windowSpent, 2)} / {formatXlm(live.config.windowCap, 2)} XLM ({live.config.windowLedgers}L)
+                {formatXlm(activeWindowSpent, 2)} / {formatXlm(live.config.windowCap, 2)} XLM ({live.config.windowLedgers}L)
               </span>
             </div>
           </div>
@@ -445,7 +449,14 @@ export function App() {
             <div className="bar-fill" style={{ width: `${windowPct}%` }} />
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-            Window utilization: <strong className="mono">{windowPct}%</strong> (starts ledger #{live.metrics.windowStartLedger}) · Live RPC rejections verified:{' '}
+            Window utilization:{' '}
+            <strong className="mono">
+              {windowPct}%{windowRolled ? ' active' : ''}
+            </strong>{' '}
+            {windowRolled
+              ? `(rolled past #${live.metrics.windowStartLedger}; prior window spent ${formatXlm(live.metrics.windowSpent, 2)} XLM)`
+              : `(starts ledger #${live.metrics.windowStartLedger})`}{' '}
+            · Live RPC rejections verified:{' '}
             <span className="badge err">#9 PerJobCap</span> <span className="badge err">#10 WindowCap</span>{' '}
             <span className="badge err">#7 GuardianLocked</span>
           </div>
@@ -480,7 +491,7 @@ export function App() {
               />
             </div>
             <div className="pq-hash">
-              {derivedWAddress ?? 'Enter an unsigned 64-bit integer route ID'}
+              {derivedWAddress ?? 'Enter an unsigned 64-bit integer route ID (0..18446744073709551615)'}
             </div>
           </div>
         </div>

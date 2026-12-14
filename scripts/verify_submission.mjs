@@ -12,6 +12,7 @@
  *    - Strict vault solvency invariant (`SAC token balance >= free_balance + escrowed_balance`)
  */
 
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -21,6 +22,9 @@ import * as sdk from '@stellar/stellar-sdk';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const RECEIPT_PATH = resolve(ROOT, 'receipts/testnet_deployment.json');
+const WEB_RECEIPT_PATH = resolve(ROOT, 'web/src/receipt.json');
+const README_PATH = resolve(ROOT, 'README.md');
+const WASM_PATH = resolve(ROOT, 'target/wasm32v1-none/release/bellvault.wasm');
 
 const env = {
   ...process.env,
@@ -61,7 +65,40 @@ async function main() {
   if (!existsSync(RECEIPT_PATH)) {
     throw new Error(`Missing ${RECEIPT_PATH}. Run "pnpm run testnet:deploy" first.`);
   }
-  const receipt = JSON.parse(readFileSync(RECEIPT_PATH, 'utf8'));
+  const receiptRaw = readFileSync(RECEIPT_PATH, 'utf8');
+  const receipt = JSON.parse(receiptRaw);
+
+  // Verify local WASM SHA-256, live on-chain WASM parity, web receipt parity, and README hash parity
+  const localWasmSha = createHash('sha256').update(readFileSync(WASM_PATH)).digest('hex');
+  if (localWasmSha !== receipt.wasmSha256) {
+    throw new Error(`Local WASM SHA-256 mismatch: ${localWasmSha} != ${receipt.wasmSha256}`);
+  }
+  const onChainWasm = execFileSync(
+    'stellar',
+    ['contract', 'fetch', '--id', receipt.contractId, '--network', 'testnet'],
+    { cwd: ROOT, env, maxBuffer: 16 * 1024 * 1024 },
+  );
+  const onChainWasmSha = createHash('sha256').update(onChainWasm).digest('hex');
+  if (onChainWasmSha !== receipt.wasmSha256) {
+    throw new Error(`On-chain WASM SHA-256 mismatch: ${onChainWasmSha} != ${receipt.wasmSha256}`);
+  }
+  console.log(`  ✔ WASM SHA-256 parity (local == receipt == live on-chain): ${onChainWasmSha}`);
+
+  const webReceiptRaw = readFileSync(WEB_RECEIPT_PATH, 'utf8');
+  if (webReceiptRaw !== receiptRaw) {
+    throw new Error('web/src/receipt.json differs from receipts/testnet_deployment.json');
+  }
+  const readmeText = readFileSync(README_PATH, 'utf8');
+  if (!readmeText.includes(receipt.contractId) || !readmeText.includes(receipt.wasmSha256)) {
+    throw new Error('README.md is missing exact contractId or wasmSha256 from receipt');
+  }
+  for (const t of receipt.transactions) {
+    if (!readmeText.includes(t.hash)) {
+      throw new Error(`README.md is missing exact 64-char TX hash for ${t.method}: ${t.hash}`);
+    }
+  }
+  console.log(`  ✔ Receipt parity (web/src/receipt.json == receipts/testnet_deployment.json & README.md has all ${receipt.transactions.length}/7 exact TX hashes)`);
+
   const server = new sdk.rpc.Server(receipt.rpcUrl);
 
   const latest = await server.getLatestLedger();

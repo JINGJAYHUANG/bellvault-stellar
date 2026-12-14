@@ -115,9 +115,14 @@ function bytesToHex(bytes: Uint8Array | number[] | string): string {
   return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function normalizeStatus(status: unknown): string {
-  if (typeof status === 'string') return status;
-  if (Array.isArray(status) && status.length > 0) return String(status[0]);
+export function normalizeStatus(status: unknown): string {
+  if (typeof status === 'string') {
+    if (status === '0') return 'Open';
+    if (status === '1') return 'Settled';
+    if (status === '2') return 'Reclaimed';
+    return status;
+  }
+  if (Array.isArray(status) && status.length > 0) return normalizeStatus(status[0]);
   if (typeof status === 'number') return ['Open', 'Settled', 'Reclaimed'][status] ?? String(status);
   return String(status ?? 'Unknown');
 }
@@ -143,8 +148,13 @@ function normalizeJob(raw: Record<string, unknown>): LiveJob {
   };
 }
 
-/** Encodes a real Protocol 30 CAP-84 W... Muxed Contract Address in the browser. */
+const MAX_U64 = 0xffff_ffff_ffff_ffffn;
+
+/** Encodes a real Protocol 30 CAP-84 W... Muxed Contract Address in the browser (strict u64 bounds). */
 export function encodeMuxedContractRoute(contractId: string, routeId: bigint): string {
+  if (routeId < 0n || routeId > MAX_U64) {
+    throw new RangeError('routeId must be an unsigned 64-bit integer (0..18446744073709551615)');
+  }
   const raw40 = new Uint8Array(40);
   raw40.set(sdk.StrKey.decodeContract(contractId), 0);
   new DataView(raw40.buffer).setBigUint64(32, routeId, false);
@@ -173,14 +183,42 @@ async function simulateView(
   return sdk.scValToNative(sim.result!.retval);
 }
 
+async function fetchLedgerCloseMs(rpcUrl: string, sequence: number): Promise<number | null> {
+  try {
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getLedgers',
+        params: { startLedger: sequence, pagination: { limit: 1 }, xdrFormat: 'json' },
+      }),
+    });
+    const json = (await res.json()) as {
+      result?: {
+        ledgers?: Array<{
+          headerJson?: {
+            header?: { scp_value?: { ext?: { signed_ms?: { close_time_ms?: string } } } };
+            scp_value?: { ext?: { signed_ms?: { close_time_ms?: string } } };
+          };
+        }>;
+      };
+    };
+    const entry = json?.result?.ledgers?.[0];
+    const hdr = entry?.headerJson?.header ?? entry?.headerJson;
+    const msStr = hdr?.scp_value?.ext?.signed_ms?.close_time_ms ?? null;
+    return msStr ? Number(msStr) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLiveVaultState(receipt: DeploymentReceipt): Promise<LiveVaultState> {
   const server = new sdk.rpc.Server(receipt.rpcUrl);
   const latest = await server.getLatestLedger();
-  const hdrObj = latest.headerXdr as unknown as {
-    scp_value?: { ext?: { signed_ms?: { close_time_ms?: string } } };
-  };
-  const closeMsStr = hdrObj?.scp_value?.ext?.signed_ms?.close_time_ms ?? null;
-  const latestCloseTimeMs = closeMsStr ? Number(closeMsStr) : null;
+  const latestSeq = Number(latest.sequence);
+  const latestCloseTimeMs = await fetchLedgerCloseMs(receipt.rpcUrl, latestSeq);
   const latestCloseIsoMs = latestCloseTimeMs ? new Date(latestCloseTimeMs).toISOString() : null;
 
   const account = await server.getAccount(receipt.accounts.owner);
