@@ -333,3 +333,344 @@ export async function runBrowserMlDsa44Lab(
     sigPrefixHex: bytesToHex(sig.slice(0, 16)),
   };
 }
+
+export const CONTRACT_ERROR_NAMES: Record<number, string> = {
+  1: 'AlreadyInitialized',
+  2: 'NotInitialized',
+  3: 'InvalidAmount',
+  4: 'InvalidPolicy',
+  5: 'InvalidSlaBounds',
+  6: 'VaultPaused',
+  7: 'GuardianLocked',
+  8: 'Unauthorized',
+  9: 'ExceedsPerJobCap',
+  10: 'ExceedsWindowCap',
+  11: 'InsufficientFreeBalance',
+  12: 'InvalidMuxedTarget',
+  13: 'MuxedIdMismatch',
+  14: 'JobNotFound',
+  15: 'JobNotOpen',
+  16: 'JobNotExpired',
+  17: 'InvalidGuardianKey',
+  18: 'InvalidNonce',
+  19: 'MathOverflow',
+};
+
+export function decodeContractError(raw: string): { code: number | null; name: string } {
+  const m = raw.match(/Error\(Contract,\s*#(\d+)\)/);
+  if (!m) return { code: null, name: 'HostError' };
+  const code = Number(m[1]);
+  return { code, name: CONTRACT_ERROR_NAMES[code] ?? `ContractError#${code}` };
+}
+
+export interface RpcGuardrailSimResult {
+  kind: 'open_job' | 'quote_settlement' | 'reclaim_job';
+  label: string;
+  ok: boolean;
+  errorCode: number | null;
+  errorName: string | null;
+  rawError: string | null;
+  returnSummary: string;
+  minResourceFeeStroops: string | null;
+  authCount: number;
+  elapsedMs: number;
+  ledgerSeq: number | null;
+}
+
+function formatStroopsInline(stroops: bigint, decimals = 4): string {
+  const neg = stroops < 0n;
+  const abs = neg ? -stroops : stroops;
+  const whole = abs / 10_000_000n;
+  const frac = (abs % 10_000_000n).toString().padStart(7, '0').slice(0, decimals);
+  return `${neg ? '-' : ''}${whole.toString()}.${frac}`;
+}
+
+/** Runs a live unsigned Soroban RPC `simulateTransaction` against BellVault `open_job_escrow`. */
+export async function simulateLiveOpenJob(
+  receipt: DeploymentReceipt,
+  amountXlm: number,
+  targetLedgers = 1,
+  maxLedgers = 5,
+  minPayoutBps = 2000,
+  expiryLedgers = 40,
+): Promise<RpcGuardrailSimResult> {
+  const t0 = performance.now();
+  const server = new sdk.rpc.Server(receipt.rpcUrl);
+  const account = await server.getAccount(receipt.accounts.agent);
+  const contract = new sdk.Contract(receipt.contractId);
+  const amountStroops = BigInt(Math.round(amountXlm * 10_000_000));
+  const memoHash = new Uint8Array(32).fill(0xbe);
+
+  const tx = new sdk.TransactionBuilder(account, {
+    fee: sdk.BASE_FEE,
+    networkPassphrase: sdk.Networks.TESTNET,
+  })
+    .addOperation(
+      contract.call(
+        'open_job_escrow',
+        sdk.Address.fromString(receipt.accounts.provider).toScVal(),
+        sdk.nativeToScVal(amountStroops, { type: 'i128' }),
+        sdk.nativeToScVal(targetLedgers, { type: 'u32' }),
+        sdk.nativeToScVal(maxLedgers, { type: 'u32' }),
+        sdk.nativeToScVal(minPayoutBps, { type: 'u32' }),
+        sdk.nativeToScVal(expiryLedgers, { type: 'u32' }),
+        sdk.nativeToScVal(memoHash, { type: 'bytes' }),
+      ),
+    )
+    .setTimeout(30)
+    .build();
+
+  const sim = await server.simulateTransaction(tx);
+  const elapsedMs = Math.round(performance.now() - t0);
+  const ledgerSeq = Number(sim.latestLedger ?? 0) || null;
+  const label = `open_job_escrow(${amountXlm} XLM, SLA ${targetLedgers}..${maxLedgers}L)`;
+
+  if (sdk.rpc.Api.isSimulationError(sim)) {
+    const decoded = decodeContractError(sim.error);
+    return {
+      kind: 'open_job',
+      label,
+      ok: false,
+      errorCode: decoded.code,
+      errorName: decoded.name,
+      rawError: sim.error,
+      returnSummary: decoded.code
+        ? `REJECTED on-chain: Error(Contract, #${decoded.code}) ${decoded.name}`
+        : `REJECTED: ${sim.error}`,
+      minResourceFeeStroops: null,
+      authCount: 0,
+      elapsedMs,
+      ledgerSeq,
+    };
+  }
+
+  const retval = sim.result ? sdk.scValToNative(sim.result.retval) : null;
+  const minFee = 'minResourceFee' in sim ? String(sim.minResourceFee) : null;
+  const authCount = sim.result?.auth?.length ?? 0;
+
+  return {
+    kind: 'open_job',
+    label,
+    ok: true,
+    errorCode: null,
+    errorName: null,
+    rawError: null,
+    returnSummary: `SIMULATION PASS — would open Job #${String(retval ?? '?')} (${amountXlm} XLM escrowed under agent policy)`,
+    minResourceFeeStroops: minFee,
+    authCount,
+    elapsedMs,
+    ledgerSeq,
+  };
+}
+
+/** Runs a live Soroban RPC `quote_settlement(job_id, at_ledger)` directly on BellVault Testnet WASM. */
+export async function simulateLiveQuoteJob(
+  receipt: DeploymentReceipt,
+  jobId: number,
+  atLedger: number,
+): Promise<RpcGuardrailSimResult> {
+  const t0 = performance.now();
+  const server = new sdk.rpc.Server(receipt.rpcUrl);
+  const account = await server.getAccount(receipt.accounts.owner);
+  const contract = new sdk.Contract(receipt.contractId);
+
+  const tx = new sdk.TransactionBuilder(account, {
+    fee: sdk.BASE_FEE,
+    networkPassphrase: sdk.Networks.TESTNET,
+  })
+    .addOperation(
+      contract.call(
+        'quote_settlement',
+        sdk.nativeToScVal(BigInt(jobId), { type: 'u64' }),
+        sdk.nativeToScVal(atLedger, { type: 'u32' }),
+      ),
+    )
+    .setTimeout(30)
+    .build();
+
+  const sim = await server.simulateTransaction(tx);
+  const elapsedMs = Math.round(performance.now() - t0);
+  const ledgerSeq = Number(sim.latestLedger ?? 0) || null;
+  const label = `quote_settlement(job #${jobId}, at_ledger #${atLedger})`;
+
+  if (sdk.rpc.Api.isSimulationError(sim)) {
+    const decoded = decodeContractError(sim.error);
+    return {
+      kind: 'quote_settlement',
+      label,
+      ok: false,
+      errorCode: decoded.code,
+      errorName: decoded.name,
+      rawError: sim.error,
+      returnSummary: decoded.code
+        ? `REJECTED on-chain: Error(Contract, #${decoded.code}) ${decoded.name}`
+        : `REJECTED: ${sim.error}`,
+      minResourceFeeStroops: null,
+      authCount: 0,
+      elapsedMs,
+      ledgerSeq,
+    };
+  }
+
+  const q = (sim.result ? sdk.scValToNative(sim.result.retval) : {}) as Record<string, unknown>;
+  const elapsedL = Number(q.elapsed_ledgers ?? 0);
+  const bps = Number(q.payout_bps ?? 0);
+  const payout = BigInt(String(q.provider_payout ?? 0));
+  const rebate = BigInt(String(q.vault_rebate ?? 0));
+  const minFee = 'minResourceFee' in sim ? String(sim.minResourceFee) : null;
+
+  return {
+    kind: 'quote_settlement',
+    label,
+    ok: true,
+    errorCode: null,
+    errorName: null,
+    rawError: null,
+    returnSummary: `ON-CHAIN QUOTE (${elapsedL}L elapsed → ${(bps / 100).toFixed(2)}%): ${formatStroopsInline(payout, 4)} XLM provider + ${formatStroopsInline(rebate, 4)} XLM auto-rebate`,
+    minResourceFeeStroops: minFee,
+    authCount: sim.result?.auth?.length ?? 0,
+    elapsedMs,
+    ledgerSeq,
+  };
+}
+
+/** Runs a live Soroban RPC `reclaim_expired_job(owner, job_id)` simulation against Testnet. */
+export async function simulateLiveReclaimJob(
+  receipt: DeploymentReceipt,
+  jobId: number,
+): Promise<RpcGuardrailSimResult> {
+  const t0 = performance.now();
+  const server = new sdk.rpc.Server(receipt.rpcUrl);
+  const account = await server.getAccount(receipt.accounts.owner);
+  const contract = new sdk.Contract(receipt.contractId);
+
+  const tx = new sdk.TransactionBuilder(account, {
+    fee: sdk.BASE_FEE,
+    networkPassphrase: sdk.Networks.TESTNET,
+  })
+    .addOperation(
+      contract.call(
+        'reclaim_expired_job',
+        sdk.Address.fromString(receipt.accounts.owner).toScVal(),
+        sdk.nativeToScVal(BigInt(jobId), { type: 'u64' }),
+      ),
+    )
+    .setTimeout(30)
+    .build();
+
+  const sim = await server.simulateTransaction(tx);
+  const elapsedMs = Math.round(performance.now() - t0);
+  const ledgerSeq = Number(sim.latestLedger ?? 0) || null;
+  const label = `reclaim_expired_job(owner, job #${jobId})`;
+
+  if (sdk.rpc.Api.isSimulationError(sim)) {
+    const decoded = decodeContractError(sim.error);
+    return {
+      kind: 'reclaim_job',
+      label,
+      ok: false,
+      errorCode: decoded.code,
+      errorName: decoded.name,
+      rawError: sim.error,
+      returnSummary: decoded.code
+        ? `REJECTED on-chain: Error(Contract, #${decoded.code}) ${decoded.name}`
+        : `REJECTED: ${sim.error}`,
+      minResourceFeeStroops: null,
+      authCount: 0,
+      elapsedMs,
+      ledgerSeq,
+    };
+  }
+
+  const reclaimed = BigInt(String(sim.result ? sdk.scValToNative(sim.result.retval) : 0));
+  const minFee = 'minResourceFee' in sim ? String(sim.minResourceFee) : null;
+
+  return {
+    kind: 'reclaim_job',
+    label,
+    ok: true,
+    errorCode: null,
+    errorName: null,
+    rawError: null,
+    returnSummary: `SIMULATION PASS — expired Job #${jobId} reclaims ${formatStroopsInline(reclaimed, 2)} XLM back to free_balance`,
+    minResourceFeeStroops: minFee,
+    authCount: sim.result?.auth?.length ?? 0,
+    elapsedMs,
+    ledgerSeq,
+  };
+}
+
+interface FreighterWindowApi {
+  isConnected?: () => Promise<boolean | { isConnected?: boolean }>;
+  requestAccess?: () => Promise<string | { address?: string; error?: string }>;
+  getAddress?: () => Promise<string | { address?: string; error?: string }>;
+  getPublicKey?: () => Promise<string>;
+  getNetworkDetails?: () => Promise<{ network?: string; networkPassphrase?: string }>;
+}
+
+export interface FreighterState {
+  installed: boolean;
+  connected: boolean;
+  address: string | null;
+  network: string | null;
+  note: string;
+}
+
+/** Gracefully detects and connects Freighter Wallet if installed; never throws in read-only browsers. */
+export async function connectFreighterWallet(): Promise<FreighterState> {
+  const win = window as unknown as {
+    freighterApi?: FreighterWindowApi;
+    freighter?: FreighterWindowApi;
+  };
+  const api = win.freighterApi ?? win.freighter;
+  if (!api) {
+    return {
+      installed: false,
+      connected: false,
+      address: null,
+      network: null,
+      note: 'Freighter extension not detected — using Read-Only Live Testnet RPC + Simulation mode.',
+    };
+  }
+  try {
+    let addr: string | null = null;
+    if (typeof api.requestAccess === 'function') {
+      const res = await api.requestAccess();
+      addr = typeof res === 'string' ? res : (res?.address ?? null);
+    } else if (typeof api.getAddress === 'function') {
+      const res = await api.getAddress();
+      addr = typeof res === 'string' ? res : (res?.address ?? null);
+    } else if (typeof api.getPublicKey === 'function') {
+      addr = await api.getPublicKey();
+    }
+    let network: string | null = null;
+    if (typeof api.getNetworkDetails === 'function') {
+      const net = await api.getNetworkDetails();
+      network = net?.network ?? null;
+    }
+    if (!addr) {
+      return {
+        installed: true,
+        connected: false,
+        address: null,
+        network,
+        note: 'Freighter access declined — staying in Read-Only Live Testnet RPC mode.',
+      };
+    }
+    return {
+      installed: true,
+      connected: true,
+      address: addr,
+      network: network ?? 'TESTNET',
+      note: `Connected via Freighter (${network ?? 'TESTNET'}) — CLI snippets pre-populated with your account.`,
+    };
+  } catch {
+    return {
+      installed: true,
+      connected: false,
+      address: null,
+      network: null,
+      note: 'Freighter unavailable or locked — continuing in Read-Only Live Testnet RPC mode.',
+    };
+  }
+}

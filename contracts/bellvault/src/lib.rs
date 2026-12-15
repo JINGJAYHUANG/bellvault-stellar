@@ -769,4 +769,6 @@ fn verify_guardian_sig(
 }
 
 #[cfg(test)]
+mod fuzz_tests;
+#[cfg(test)]
 mod test;

@@ -73,9 +73,9 @@ pnpm run demo:verify
 ```
 
 `pnpm run demo:verify` automatically:
-1. Runs all **11 Rust unit + property/invariant tests** (`cargo test`, including real NIST FIPS 204 `ML-DSA-44` verification & 1,000+ case SLA conservation sweep).
-2. Rebuilds the optimized `wasm32v1-none` contract (`stellar contract build`).
-3. Typechecks and builds the React/TypeScript live-Testnet web console (`pnpm --dir web build`).
+1. Runs **13 Rust unit, cryptographic, & stateful `proptest` fuzz tests** (`cargo test`, including real NIST FIPS 204 `ML-DSA-44` verification, **10,000+ stateful Soroban host transitions** hammering solvency/conservation/caps/PQ-lockout invariants, and 2,000+ randomized SLA/window math cases).
+2. Rebuilds the optimized `wasm32v1-none` contract (`stellar contract build`) and verifies byte-for-byte **SHA-256 parity (`local == receipt == live on-chain`)**.
+3. Typechecks and builds the React/TypeScript live-Testnet web console (`pnpm --dir web build`) featuring the interactive **Live Testnet RPC Guardrail & Quote Sandbox**, **Freighter Wallet** integration (with automatic read-only fallback), **CAP-88 SLA curve simulator**, **CAP-84 `W...` route explorer**, **in-browser FIPS 204 `ML-DSA-44` lab**, and **Copyable Stellar CLI Workbench**.
 4. Queries live **`https://soroban-testnet.stellar.org`** to verify Protocol 30 status, confirm all **7 Testnet TX hashes** (`SUCCESS` + live CAP-88 millisecond close times), and assert the live on-chain vault solvency invariant (`SAC balance >= free_balance + escrowed_balance`).
 
 To run the live-Testnet web console locally:
@@ -89,14 +89,15 @@ pnpm run web:dev
 
 ```
 contracts/bellvault/src/
-  ├── lib.rs     # BellVault Soroban contract (19 exported functions, CAP-84/87/88, TTL hygiene)
-  ├── math.rs    # Pure checked-integer SLA linear decay & rolling ledger window math
-  ├── types.rs   # Config, metrics, JobEscrow, SettlementQuote, typed ContractError & events
-  └── test.rs    # 11 unit, cryptographic, auth, & property-sweep tests
+  ├── lib.rs         # BellVault Soroban contract (19 exported functions, CAP-84/87/88, TTL hygiene)
+  ├── math.rs        # Pure checked-integer SLA linear decay & rolling ledger window math
+  ├── types.rs       # Config, metrics, JobEscrow, SettlementQuote, typed ContractError & events
+  ├── test.rs        # 11 unit, cryptographic, auth, & property-sweep tests
+  └── fuzz_tests.rs  # proptest 10,000+ stateful Soroban host transitions & 2,000 math invariant cases
 scripts/
   ├── deploy_testnet.mjs     # Ephemeral Testnet keygen, Friendbot funding, deploy & 7 live TX proofs
   └── verify_submission.mjs  # 1-command judge verifier (`pnpm run demo:verify`)
 receipts/
   └── testnet_deployment.json # Public-only verified Testnet receipt (0 secret keys)
-web/                         # Vite + React + TypeScript live-Testnet RPC console & PQ lab
+web/                         # Vite + React + TypeScript live-Testnet RPC console, sandbox, CLI workbench & PQ lab
 ```

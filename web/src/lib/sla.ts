@@ -50,6 +50,9 @@ export function formatXlm(stroops: bigint | string | number, decimals = 4): stri
   const abs = neg ? -raw : raw;
   const whole = abs / STROOPS_PER_XLM;
   const frac = abs % STROOPS_PER_XLM;
+  if (decimals <= 0) {
+    return `${neg ? '-' : ''}${whole.toLocaleString('en-US')}`;
+  }
   const fracStr = frac.toString().padStart(7, '0').slice(0, decimals);
   return `${neg ? '-' : ''}${whole.toLocaleString('en-US')}.${fracStr}`;
 }
