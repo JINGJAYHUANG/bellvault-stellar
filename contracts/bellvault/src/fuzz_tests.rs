@@ -223,6 +223,8 @@ proptest! {
                         prop_assert!(m_after.window_spent <= cfg_before.window_cap);
                     } else if let Err(Ok(err)) = res {
                         prop_assert_eq!(err, ContractError::ExceedsWindowCap);
+                    } else {
+                        prop_assert!(false, "unexpected open_job_escrow result: {:?}", res);
                     }
                 }
                 FuzzAction::SettleJob {
@@ -382,6 +384,14 @@ proptest! {
             prop_assert!(cfg.max_per_job > 0 && cfg.window_cap >= cfg.max_per_job && cfg.window_ledgers > 0);
         }
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 2000,
+        failure_persistence: None,
+        .. ProptestConfig::default()
+    })]
 
     /// 2,000-case pure arithmetic proptest hammering checked integer SLA splits & rolling windows
     /// across extreme i128 amounts and u32 saturation boundaries.

@@ -191,7 +191,7 @@ export function App() {
   const [pqBusy, setPqBusy] = useState(false);
 
   // Interactive Live Testnet RPC Guardrail Simulator
-  const [rpcAmountXlm, setRpcAmountXlm] = useState(55);
+  const [rpcAmountXlm, setRpcAmountXlm] = useState(25);
   const [quoteOffsetL, setQuoteOffsetL] = useState(9);
   const [rpcSim, setRpcSim] = useState<RpcGuardrailSimResult | null>(null);
   const [rpcSimBusy, setRpcSimBusy] = useState(false);
@@ -366,13 +366,13 @@ export function App() {
       case 'metrics':
         return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  -- get_metrics`;
       case 'deposit':
-        return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  -- deposit \\\n  --from ${activeSigner} \\\n  --vault_route ${wRoute} \\\n  --amount 250000000`;
+        return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  --send=no \\\n  -- deposit \\\n  --from ${activeSigner} \\\n  --vault_route ${wRoute} \\\n  --amount 250000000`;
       case 'open_job':
         return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${receipt.accounts.agent} \\\n  --network testnet \\\n  --send=no \\\n  -- open_job_escrow \\\n  --provider ${receipt.accounts.provider} \\\n  --amount ${amtStroops} \\\n  --target_ledgers 1 --max_ledgers 5 --min_payout_bps 2000 --expiry_ledgers 40 \\\n  --memo_hash ${'be'.repeat(32)}`;
       case 'quote':
         return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  -- quote_settlement \\\n  --job_id 2 --at_ledger ${job2OpenedLedger + quoteOffsetL}`;
       case 'freeze':
-        return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  -- guardian_signing_payload \\\n  --action 1 --nonce ${live.metrics.guardianNonce} --extra ""`;
+        return `stellar contract invoke \\\n  --id ${cid} \\\n  --source-account ${activeSigner} \\\n  --network testnet \\\n  -- guardian_signing_payload \\\n  --action 1 --nonce ${live.metrics.guardianNonce} --extra '""'`;
     }
   }, [
     cliTab,
@@ -385,13 +385,32 @@ export function App() {
   ]);
 
   const handleCopyCli = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
         await navigator.clipboard.writeText(cliCommand);
+        copied = true;
+      } catch {
+        copied = false;
       }
-      setCliCopied(true);
-      window.setTimeout(() => setCliCopied(false), 1800);
-    } catch {
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = cliCommand;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+    if (copied) {
       setCliCopied(true);
       window.setTimeout(() => setCliCopied(false), 1800);
     }
