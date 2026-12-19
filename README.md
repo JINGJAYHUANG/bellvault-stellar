@@ -1,5 +1,7 @@
 # BellVault — Protocol 30 Bounded AI-Agent Treasury & Sub-Second SLA Escrow on Stellar
 
+**Live Links:** [Live Testnet Console (Cloudflare Pages)](https://bellvault-stellar.pages.dev/) · [1080p Demo Video (YouTube)](https://www.youtube.com/watch?v=8vbVKsAhXcE) · [Stellar Testnet Contract Explorer](https://stellar.expert/explorer/testnet/contract/CD3S6EBLYFZUDPSRZIIYQZ4VRNFDEEGYFMP5256GCDMWNESQ6TMAKUOV)
+
 **BellVault** is a deterministic on-chain treasury, bounded spending-policy engine, and latency-verified SLA settlement vault built specifically for **Stellar Protocol 30 ("Bell")**.
 
 Autonomous AI agents increasingly pay third-party inference, oracle, and data providers per call — yet giving an agent a hot key creates three failure modes: unbounded spend loops, paying 100% for degraded/slow responses, and classical key compromise. BellVault solves all three natively on Soroban Protocol 30 with zero external oracles, zero floating-point math, and zero mock transactions.
